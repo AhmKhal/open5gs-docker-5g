@@ -1,0 +1,5 @@
+mongo-ata/
+*.log
+*.pcap
+.env
+__pycash__/
