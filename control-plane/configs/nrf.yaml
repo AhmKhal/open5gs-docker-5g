@@ -1,0 +1,14 @@
+logger:
+  level: info
+
+sbi:
+  server:
+    no_tls: true
+  client:
+    no_tls: true
+
+nrf:
+  sbi:
+    server:
+      - address: 10.45.0.10
+        port: 7777

@@ -1,0 +1,17 @@
+logger:
+  level: info
+
+sbi:
+  server:
+    no_tls: true
+  client:
+    no_tls: true
+
+udm:
+  sbi:
+    server:
+      - address: 10.45.0.14
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.45.0.10:7777

@@ -1,0 +1,43 @@
+logger:
+  level: info
+
+sbi:
+  server:
+    no_tls: true
+  client:
+    no_tls: true
+
+smf:
+  sbi:
+    server:
+      - address: 10.45.0.12
+        port: 7777
+    client:
+      nrf:
+        - uri: http://10.45.0.10:7777
+  pfcp:
+    server:
+      - address: 10.45.0.12
+    client:
+      upf:
+        - address: 10.45.0.20
+  gtpc:
+    server:
+      - address: 10.45.0.12
+  gtpu:
+    server:
+      - address: 10.45.0.12
+  session:
+    - subnet: 10.46.0.0/16
+      gateway: 10.46.0.1
+      dnn: internet
+  dns:
+    - 8.8.8.8
+    - 8.8.4.4
+  time:
+    t3591:
+       timer: 6
+      count: 4
+    t3592:
+       timer: 6
+      count: 4
