@@ -1,0 +1,238 @@
+# Open5GS 5G Core - Docker Compose (Student 3: compose, MongoDB, WebUI)
+#
+# IP allocation follows the Control Plane handoff (the addresses used in
+# control-plane/configs/*.yaml), NOT the older table in README.md:
+#
+#   mongodb 10.45.0.5    webui 10.45.0.6
+#   nrf     10.45.0.10   amf   10.45.0.11   smf  10.45.0.12
+#   ausf    10.45.0.13   udm   10.45.0.14   udr  10.45.0.15
+#   pcf     10.45.0.16   nssf  10.45.0.17   bsf  10.45.0.18
+#   upf     10.45.0.20   (Student 2 - referenced by smf.yaml, added later)
+#
+# Usage:
+#   docker compose up -d --build
+#   WebUI: http://localhost:9999   (default login admin / 1423)
+
+name: open5gs
+
+# ---------------------------------------------------------------------------
+# Shared settings for every control-plane NF. All NFs run from the one image
+# built from Ahmed's control-plane/Dockerfile; each service only differs in
+# the daemon it starts, the config file mounted and its static IP.
+# ---------------------------------------------------------------------------
+x-control-plane: &control-plane
+  build:
+    context: ./control-plane
+  image: open5gs-control-plane:latest
+  restart: unless-stopped
+
+# Every NF except NRF registers with NRF, so it starts after it.
+x-after-nrf: &after-nrf
+  nrf:
+    condition: service_started
+
+services:
+
+  # ------------------------------------------------------------------ data --
+  mongodb:
+    image: mongo:6.0
+    container_name: mongodb
+    hostname: mongodb
+    restart: unless-stopped
+    command: ["mongod", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "127.0.0.1:27017:27017"   # local debugging only (mongosh / Compass)
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.5
+
+  webui:
+    build:
+      context: ./webui
+      args:
+        OPEN5GS_VERSION: v2.8.0   # must match the Open5GS version in the control-plane image
+    image: open5gs-webui:v2.8.0
+    container_name: webui
+    hostname: webui
+    restart: unless-stopped
+    environment:
+      DB_URI: mongodb://10.45.0.5/open5gs
+      HOSTNAME: 0.0.0.0      # listen on all interfaces (Docker sets HOSTNAME otherwise)
+      PORT: "9999"
+    ports:
+      - "9999:9999"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:               # healthy once the WebUI answers HTTP on :9999
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:9999/', r => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.6
+
+  # --------------------------------------------------------- control plane --
+  # Configs come from control-plane/configs/ (Ahmed) and are mounted
+  # read-only over the packaged defaults in /etc/open5gs/.
+
+  nrf:
+    <<: *control-plane
+    container_name: nrf
+    hostname: nrf
+    command: ["open5gs-nrfd", "-c", "/etc/open5gs/nrf.yaml"]
+    volumes:
+      - ./control-plane/configs/nrf.yaml:/etc/open5gs/nrf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.10
+
+  amf:
+    <<: *control-plane
+    container_name: amf
+    hostname: amf
+    depends_on: *after-nrf
+    command: ["open5gs-amfd", "-c", "/etc/open5gs/amf.yaml"]
+    volumes:
+      - ./control-plane/configs/amf.yaml:/etc/open5gs/amf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.11
+
+  smf:
+    <<: *control-plane
+    container_name: smf
+    hostname: smf
+    depends_on: *after-nrf
+    command: ["open5gs-smfd", "-c", "/etc/open5gs/smf.yaml"]
+    volumes:
+      - ./control-plane/configs/smf.yaml:/etc/open5gs/smf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.12
+
+  ausf:
+    <<: *control-plane
+    container_name: ausf
+    hostname: ausf
+    depends_on: *after-nrf
+    command: ["open5gs-ausfd", "-c", "/etc/open5gs/ausf.yaml"]
+    volumes:
+      - ./control-plane/configs/ausf.yaml:/etc/open5gs/ausf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.13
+
+  udm:
+    <<: *control-plane
+    container_name: udm
+    hostname: udm
+    depends_on: *after-nrf
+    command: ["open5gs-udmd", "-c", "/etc/open5gs/udm.yaml"]
+    volumes:
+      - ./control-plane/configs/udm.yaml:/etc/open5gs/udm.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.14
+
+  udr:
+    <<: *control-plane
+    container_name: udr
+    hostname: udr
+    command: ["open5gs-udrd", "-c", "/etc/open5gs/udr.yaml"]
+    depends_on:               # reads subscriber data from MongoDB
+      nrf:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./control-plane/configs/udr.yaml:/etc/open5gs/udr.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.15
+
+  pcf:
+    <<: *control-plane
+    container_name: pcf
+    hostname: pcf
+    command: ["open5gs-pcfd", "-c", "/etc/open5gs/pcf.yaml"]
+    depends_on:               # reads policy data from MongoDB
+      nrf:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./control-plane/configs/pcf.yaml:/etc/open5gs/pcf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.16
+
+  nssf:
+    <<: *control-plane
+    container_name: nssf
+    hostname: nssf
+    depends_on: *after-nrf
+    command: ["open5gs-nssfd", "-c", "/etc/open5gs/nssf.yaml"]
+    volumes:
+      - ./control-plane/configs/nssf.yaml:/etc/open5gs/nssf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.17
+
+  bsf:
+    <<: *control-plane
+    container_name: bsf
+    hostname: bsf
+    depends_on: *after-nrf
+    command: ["open5gs-bsfd", "-c", "/etc/open5gs/bsf.yaml"]
+    volumes:
+      - ./control-plane/configs/bsf.yaml:/etc/open5gs/bsf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.18
+
+  # upf (10.45.0.20), gnb and ue are added with Student 2's user-plane/RAN work.
+
+  # ------------------------------------------------------- packet capture --
+  # Optional, off by default. Captures ALL traffic on the open5gs bridge
+  # (SBI/HTTP2, NGAP, PFCP, GTP-U, MongoDB) into ./captures/*.pcap for
+  # Wireshark. Start:  docker compose --profile capture up -d capture
+  #             Stop:  docker compose stop capture
+  capture:
+    image: nicolaka/netshoot:v0.13
+    profiles: ["capture"]
+    container_name: capture
+    network_mode: host        # sees the br-open5gs bridge of the Docker host
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes:
+      - ./captures:/captures
+    command:
+      - sh
+      - -c
+      - exec tcpdump -i br-open5gs -n -U -s 0 -w /captures/open5gs-$$(date +%Y%m%d-%H%M%S).pcap
+
+networks:
+  open5gs:
+    name: open5gs
+    driver: bridge
+    driver_opts:
+      # fixed Linux bridge name, so captures can target the whole network
+      com.docker.network.bridge.name: br-open5gs
+    ipam:
+      config:
+        - subnet: 10.45.0.0/16
+          gateway: 10.45.0.1
+
+volumes:
+  mongo-data:
+    name: open5gs-mongo-data
