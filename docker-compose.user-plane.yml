@@ -1,0 +1,72 @@
+# Open5GS 5G Core - Docker Compose Override (Student 2: UPF & UERANSIM)
+#
+# Use together with Student 3's docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.user-plane.yml up -d --build
+#
+# Static IPs match the Control Plane handoff:
+#   upf  10.45.0.20   (PFCP 8805/UDP, GTP-U 2152/UDP, metrics 9090/TCP)
+#   gnb  10.45.0.30   (NGAP/GTP-U to AMF 10.45.0.11:38412)
+#   ue   10.45.0.31   (connects to gNB 10.45.0.30, receives 10.46.0.x on uesimtun0)
+
+services:
+  upf:
+    build:
+      context: ./upf
+    image: open5gs-upf:latest
+    container_name: upf
+    hostname: upf
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      - net.ipv4.ip_forward=1
+    depends_on:
+      smf:
+        condition: service_started
+    volumes:
+      - ./upf/configs/upf.yaml:/etc/open5gs/upf.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.20
+
+  gnb:
+    build:
+      context: ./ueransim
+    image: open5gs-ueransim:latest
+    container_name: gnb
+    hostname: gnb
+    restart: unless-stopped
+    command: ["nr-gnb", "-c", "/etc/ueransim/gnb.yaml"]
+    depends_on:
+      amf:
+        condition: service_started
+      upf:
+        condition: service_started
+    volumes:
+      - ./ueransim/configs/gnb.yaml:/etc/ueransim/gnb.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.30
+
+  ue:
+    build:
+      context: ./ueransim
+    image: open5gs-ueransim:latest
+    container_name: ue
+    hostname: ue
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    command: ["nr-ue", "-c", "/etc/ueransim/ue.yaml"]
+    depends_on:
+      gnb:
+        condition: service_started
+    volumes:
+      - ./ueransim/configs/ue.yaml:/etc/ueransim/ue.yaml:ro
+    networks:
+      open5gs:
+        ipv4_address: 10.45.0.31
