@@ -43,25 +43,20 @@ amf:
     full: Open5GS
   amf_name: open5gs-amfd
   time:
-    t3502:
-      value: 720
-    t3512:
-      value: 540
-    t3513:
-       timer: 6
-      count: 4
-    t3522:
-       timer: 6
-      count: 4
-    t3550:
-       timer: 6
-      count: 4
-    t3560:
-       timer: 6
-      count: 4
-    t3565:
-       timer: 6
-      count: 4
-    t3570:
-       timer: 6
-      count: 4
+      t3502:
+        value: 720
+      t3512:
+        value: 540
+      t3513:
+        timer: 6
+        count: 4
+      t3522:
+        timer: 6
+        count: 4
+      t3550:
+        timer: 6
+        count: 4
+      t3560:
+        timer: 6
+        count: 4
+

@@ -36,8 +36,8 @@ smf:
     - 8.8.4.4
   time:
     t3591:
-       timer: 6
+      timer: 6
       count: 4
     t3592:
-       timer: 6
+      timer: 6
       count: 4
