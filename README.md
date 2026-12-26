@@ -9,17 +9,23 @@
 ## Static Docker Network Plan (10.45.0.0/16)
 | Service | Static IP | Role |
 | :--- | :--- | :--- |
-| mongodb | 10.45.0.20 | Subscriber database |
-| webui | 10.45.0.21 | Open5GS WebUI (:9999) |
+| mongodb | 10.45.0.5 | Subscriber database |
+| webui | 10.45.0.6 | Open5GS WebUI (:9999) |
 | nrf | 10.45.0.10 | NF Repository Function |
 | amf | 10.45.0.11 | Access & Mobility Management |
 | smf | 10.45.0.12 | Session Management |
-| upf | 10.45.0.13 | User Plane Function |
-| ausf | 10.45.0.14 | Authentication Server |
-| udm | 10.45.0.15 | Unified Data Management |
-| udr | 10.45.0.16 | Unified Data Repository |
-| pcf | 10.45.0.17 | Policy Control Function |
-| nssf | 10.45.0.18 | Network Slice Selection |
-| bsf | 10.45.0.19 | Binding Support Function |
+| upf | 10.45.0.20 | User Plane Function |
+| ausf | 10.45.0.13 | Authentication Server |
+| udm | 10.45.0.14 | Unified Data Management |
+| udr | 10.45.0.15 | Unified Data Repository |
+| pcf | 10.45.0.16 | Policy Control Function |
+| nssf | 10.45.0.17 | Network Slice Selection |
+| bsf | 10.45.0.18 | Binding Support Function |
 | gnb | 10.45.0.30 | UERANSIM gNodeB |
 | ue | 10.45.0.31 | UERANSIM UE |
+## Quick Start & Stop
+
+### Start (from a fresh machine)
+```bash
+chmod +x start.sh stop.sh
+./start.sh
