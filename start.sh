@@ -9,7 +9,7 @@ sleep 15
 
 if [ -f scripts/subscriber.sh ]; then
   echo "3) Adding default test subscriber..."
-  bash scripts/subscriber.sh || true
+  bash scripts/subscriber.sh add || true
 fi
 
 echo "4) Restarting UE to register with the core..."
